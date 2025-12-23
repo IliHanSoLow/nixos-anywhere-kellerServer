@@ -1,8 +1,9 @@
 {
+  inputs,
   modulesPath,
   lib,
-  pkgs,
   config,
+  pkgs,
   ...
 } @ args:
 {
@@ -10,6 +11,8 @@
     (modulesPath + "/installer/scan/not-detected.nix")
     (modulesPath + "/profiles/qemu-guest.nix")
     ./disk-config.nix
+    ./sops.nix
+    inputs.sops-nix.nixosModules.sops
   ];
   boot.loader.grub = {
     # no need to set devices, disko will add all devices that have a EF02 partition to the list already
@@ -23,7 +26,7 @@
   services.k3s = {
     enable = true;
     # role = "server"; set in specific config
-    tokenFile = config.sops.secrets.K3STOKEN.path;
+    # tokenFile = config.sops.secrets.K3STOKEN.path;
     clusterInit = true;
   };
 
@@ -33,7 +36,6 @@
 
   # setup secrets
   sops.age.keyFile = "/root/.config/sops/age/keys.txt";
-  sops.secrets.K3STOKEN = {};
 
   environment.systemPackages = map lib.lowPrio [
     pkgs.curl
