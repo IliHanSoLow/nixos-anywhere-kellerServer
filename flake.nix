@@ -9,7 +9,6 @@
     {
       nixpkgs,
       disko,
-      sops,
       ...
     }:
     {
@@ -17,7 +16,6 @@
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
-	  sops-nix.nixosModules.sops
           ./configuration.nix
 	  ./server.nix
         ];
@@ -26,7 +24,6 @@
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
-	  sops-nix.nixosModules.sops
           ./configuration.nix
 	  ./client.nix
         ];
@@ -38,7 +35,6 @@
         system = "x86_64-linux";
         modules = [
           disko.nixosModules.disko
-	  sops-nix.nixosModules.sops
           ./configuration.nix
           ./hardware-configuration.nix
         ];
