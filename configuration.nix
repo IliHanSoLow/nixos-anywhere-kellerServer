@@ -10,9 +10,9 @@
   imports = [
     (modulesPath + "/installer/scan/not-detected.nix")
     (modulesPath + "/profiles/qemu-guest.nix")
+    # inputs.sops-nix.nixosModules.sops
     ./disk-config.nix
-    ./sops.nix
-    inputs.sops-nix.nixosModules.sops
+    ./hardware-configuration.nix
   ];
   boot.loader.grub = {
     # no need to set devices, disko will add all devices that have a EF02 partition to the list already
@@ -22,24 +22,74 @@
   };
   services.openssh.enable = true;
 
+  # vscode/ium
+  services.vscode-server = {
+    enable = true;
+    enableFHS = true;
+  };
+
   #k3S
   services.k3s = {
     enable = true;
+    disable = [];
     # role = "server"; set in specific config
-    # tokenFile = config.sops.secrets.K3STOKEN.path;
-    clusterInit = true;
+    tokenFile = config.sops.secrets.K3STOKEN.path;
+
+    extraFlags = toString [
+      "--flannel-ipv6-masq"
+      "--cluster-cidr=10.42.0.0/16,2001:db8:42::/56"
+      "--service-cidr=10.43.0.0/16,2001:db8:43::/112"
+      "--kubelet-arg=\"node-ip=::\""
+    ];
+  };
+
+  networking = {
+    enableIPv6 = true;
+  };
+
+  boot.kernel.sysctl = {
+    "net.ipv6.conf.all.accept_ra" = 2;
+    "net.ipv6.conf.all.forwarding" = 1;
+    "net.ipv6.conf.default.forwarding" = 1;
   };
 
   # enable nfs
   boot.supportedFilesystems = [ "nfs" ];
   services.rpcbind.enable = true;
 
-  # setup secrets
-  sops.age.keyFile = "/root/.config/sops/age/keys.txt";
+  # enable flakes 
+  nix.settings.experimental-features = [ "nix-command" "flakes" ];
 
-  environment.systemPackages = map lib.lowPrio [
-    pkgs.curl
-    pkgs.gitMinimal
+  #config secrets
+  sops = {
+    defaultSopsFile = ./secrets.enc.yaml;
+    defaultSopsFormat = "yaml";
+    age.keyFile = "/root/.config/sops/age/keys.txt";
+    secrets.K3STOKEN = {};
+  };
+
+  environment.systemPackages = with pkgs; map lib.lowPrio [
+    ripgrep
+    kakoune
+    fzf
+    fd
+    curl
+    gitMinimal
+    unixtools.netstat
+    sops
+    pciutils
+    kubernetes-helm
+    cilium-cli
+    tmux
+    bat
+    wireguard-tools
+    tcpdump
+  ] ++
+  # kubernetes
+  [
+    kompose
+    kubectl
+    kubernetes
   ];
 
   users.users.root.openssh.authorizedKeys.keys =
@@ -55,6 +105,8 @@
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIgVtI0yR0OzcA8B7F0ySlAjsFZzvpkgC47yXnJhdThM felix@felixhome"
     "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAc8OcyZeNrp1ZltAZWHPwII2VbLZ7rqfkrlnQRhCzew felix@framedora"
   ] ++ (args.extraPublicKeys or []); # this is used for unit-testing this module and can be removed if not needed
+
+  virtualisation.libvirtd.enable = true;
 
   system.stateVersion = "24.05";
 }
